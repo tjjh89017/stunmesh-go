@@ -89,6 +89,30 @@ func TestOpenErrors(t *testing.T) {
 	}
 }
 
+func TestLowOrderPeerKey(t *testing.T) {
+	pub, priv := keyPair(t)
+	data, err := endpoint.Seal([]byte("secret"), pub, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lowOrder := map[string][32]byte{
+		"zero": {},
+		"one":  {1},
+	}
+	for name, peer := range lowOrder {
+		t.Run(name, func(t *testing.T) {
+			if _, err := endpoint.Seal([]byte("secret"), peer, priv); !errors.Is(err, endpoint.ErrInvalidPeerKey) {
+				t.Fatalf("Seal err = %v, want ErrInvalidPeerKey", err)
+			}
+			_, err := endpoint.Open(data, peer, priv)
+			if !errors.Is(err, endpoint.ErrUnableToDecrypt) || !errors.Is(err, endpoint.ErrInvalidPeerKey) {
+				t.Fatalf("Open err = %v, want ErrUnableToDecrypt and ErrInvalidPeerKey", err)
+			}
+		})
+	}
+}
+
 func TestOpenGoldenFromPreviousRelease(t *testing.T) {
 	// Sealed by internal/crypto Endpoint.Encrypt at f249998f10572df8e283edf30ce3d6febd39d0f4.
 	const sealed = "7ffad5af23f7e292e2332c04c4d8c7d9f10e2add7972596fccb6b75d65e7730ea2b52e135bf37856aab17c4e8b7dd2a78334f10f897b6655137e311cf069fe59d338f8ae98a1f2753289c643dbceb5efd7e482201f31a2094c135a7cd74015"
