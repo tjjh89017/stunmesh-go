@@ -16,11 +16,19 @@ import (
 	"golang.org/x/crypto/nacl/box"
 )
 
+func keyPair(t *testing.T) (pub, priv [32]byte) {
+	t.Helper()
+	p, k, err := box.GenerateKey(crypto_rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return *p, *k
+}
+
 func Test_Endpoint_Encrypt(t *testing.T) {
 	t.Parallel()
 
-	localPrivateKey := [32]byte{}
-	remotePublicKey := [32]byte{}
+	remotePublicKey, localPrivateKey := keyPair(t)
 
 	endpoint := crypto.NewEndpoint()
 
@@ -51,8 +59,8 @@ func Test_Endpoint_Encrypt(t *testing.T) {
 func Test_Endpoint_Decrypt(t *testing.T) {
 	t.Parallel()
 
-	localPrivateKey := [32]byte{}
-	remotePublicKey := [32]byte{}
+	localPublicKey, localPrivateKey := keyPair(t)
+	remotePublicKey, remotePrivateKey := keyPair(t)
 
 	endpoint := crypto.NewEndpoint()
 
@@ -75,10 +83,10 @@ func Test_Endpoint_Decrypt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Now decrypt
+	// Now decrypt as the remote peer
 	res, err := endpoint.Decrypt(context.TODO(), &ctrl.EndpointDecryptRequest{
-		PeerPublicKey: remotePublicKey,
-		PrivateKey:    localPrivateKey,
+		PeerPublicKey: localPublicKey,
+		PrivateKey:    remotePrivateKey,
 		Data:          encRes.Data,
 	})
 	if err != nil {
@@ -116,8 +124,7 @@ func Test_Endpoint_Decrypt(t *testing.T) {
 func Test_Endpoint_Decrypt_Errors(t *testing.T) {
 	t.Parallel()
 
-	localPrivateKey := [32]byte{}
-	remotePublicKey := [32]byte{}
+	remotePublicKey, localPrivateKey := keyPair(t)
 
 	cases := []struct {
 		name string
@@ -198,8 +205,7 @@ func Test_Endpoint_Decrypt_WrongKey(t *testing.T) {
 func Test_Endpoint_Encrypt_NonceFreshness(t *testing.T) {
 	t.Parallel()
 
-	localPrivateKey := [32]byte{}
-	remotePublicKey := [32]byte{}
+	remotePublicKey, localPrivateKey := keyPair(t)
 
 	endpoint := crypto.NewEndpoint()
 
@@ -223,6 +229,40 @@ func Test_Endpoint_Encrypt_NonceFreshness(t *testing.T) {
 
 	if first.Data == second.Data {
 		t.Fatal("expected different ciphertext for repeated encryption of the same plaintext")
+	}
+}
+
+func Test_Endpoint_LowOrderPeerKey(t *testing.T) {
+	t.Parallel()
+
+	_, localPrivateKey := keyPair(t)
+	remotePublicKey, _ := keyPair(t)
+	lowOrderKey := [32]byte{}
+
+	e := crypto.NewEndpoint()
+
+	if _, err := e.Encrypt(context.TODO(), &ctrl.EndpointEncryptRequest{
+		PeerPublicKey: lowOrderKey,
+		PrivateKey:    localPrivateKey,
+		Content:       "secret content",
+	}); !errors.Is(err, endpoint.ErrInvalidPeerKey) {
+		t.Fatalf("Encrypt err = %v, want ErrInvalidPeerKey", err)
+	}
+
+	enc, err := e.Encrypt(context.TODO(), &ctrl.EndpointEncryptRequest{
+		PeerPublicKey: remotePublicKey,
+		PrivateKey:    localPrivateKey,
+		Content:       "secret content",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Decrypt(context.TODO(), &ctrl.EndpointDecryptRequest{
+		PeerPublicKey: lowOrderKey,
+		PrivateKey:    localPrivateKey,
+		Data:          enc.Data,
+	}); !errors.Is(err, crypto.ErrUnableToDecrypt) {
+		t.Fatalf("Decrypt err = %v, want ErrUnableToDecrypt", err)
 	}
 }
 
