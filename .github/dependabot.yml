@@ -10,6 +10,10 @@ updates:
       - "/"
     schedule:
       interval: "daily"
+    ignore:
+      # Untagged nested module. Dependabot cannot update a pseudo-version
+      # and its run fails on this module. Update it by hand before a release.
+      - dependency-name: "golang.org/x/crypto/x509roots/fallback"
 
   # "/" only covers .github/workflows. The composite actions each need their own
   # directory, and that is where golangci-lint-action and the docker actions live.
