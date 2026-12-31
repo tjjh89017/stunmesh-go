@@ -168,7 +168,7 @@ jobs:
       # directly (like the main Lint job) rather than `make lint-mobile`,
       # since this job doesn't otherwise install golangci-lint.
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: latest
           args: --build-tags=mobile ./mobile/...
