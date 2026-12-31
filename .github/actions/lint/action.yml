@@ -22,7 +22,7 @@ runs:
     # Build tags come from .golangci.yaml, so a bare golangci-lint run locally
     # checks the same files this does.
     - name: golangci-lint
-      uses: golangci/golangci-lint-action@v9
+      uses: golangci/golangci-lint-action@v10
       with:
         version: latest
       env:
